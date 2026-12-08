@@ -20,7 +20,7 @@ class AdminDashboardController extends Controller
     $user = Auth::user();
 
     // Only admin can access this dashboard
-    if ($user->Role !== 'admin') {
+    if (strtolower(trim($user->Role)) !== 'admin') {
         abort(403, 'Only admin can access this page.');
     }
 
@@ -61,9 +61,9 @@ class AdminDashboardController extends Controller
         ->get();
 
     // Get all staff for assignment dropdown
-    $staffMembers = User::where('Role', 'staff')
-        ->with('staff')
-        ->get();
+   $staffMembers = User::whereRaw('LOWER(TRIM(Role)) = ?', ['staff'])
+    ->with('staff')
+    ->get();
 
     // Get all invoices with search
     $pendingInvoices = Invoice::with(['deliveryOrder.supplier'])

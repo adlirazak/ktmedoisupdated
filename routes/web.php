@@ -38,16 +38,30 @@ Route::get('/vendor/dashboard', function () {
 // Default dashboard redirect based on role
 Route::get('/dashboard', function () {
     $user = auth()->user();
-    
-    if ($user->Role === 'admin') {
-        return redirect()->route('officer.admin.dashboard');
-    } elseif ($user->Role === 'staff') {
-        return redirect()->route('officer.staff.my-reviews');
-    } elseif ($user->Role === 'finance') {
-        return redirect()->route('officer.finance.pending-invoices');
-    } else {
-        return redirect()->route('vendor.dashboard');
+
+    if (!$user) {
+        return redirect()->route('login');
     }
+
+    $role = strtolower(trim($user->Role ?? ''));
+
+    if ($role === 'admin') {
+        return redirect()->route('officer.admin.dashboard');
+
+    } elseif ($role === 'staff') {
+        return redirect()->route('officer.staff.my-reviews');
+
+    } elseif ($role === 'vendor') {
+        return redirect()->route('vendor.dashboard');
+
+
+    } else {
+        auth()->logout();
+
+        return redirect()->route('login')
+            ->with('error', 'Unauthorized role. Please contact the administrator.');
+    }
+
 })->middleware(['auth'])->name('dashboard');
 
 // Profile Routes

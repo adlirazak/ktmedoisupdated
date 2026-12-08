@@ -20,9 +20,9 @@ class DeliveryOrderReviewController extends Controller
 {
     $user = Auth::user();
 
-    if ($user->Role !== 'staff' && $user->Role !== 'admin') {
-        abort(403, 'Only staff can review DOs.');
-    }
+   if (!in_array(strtolower(trim($user->Role)), ['staff', 'admin'])) {
+    abort(403, 'Only staff can review DOs.');
+}
 
     $search = $request->get('search');
 

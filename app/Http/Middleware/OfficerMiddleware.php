@@ -16,9 +16,9 @@ class OfficerMiddleware
         $user = Auth::user();
         
         // Only allow: admin, staff, finance
-        if (!in_array($user->Role, ['admin', 'staff', 'finance'])) {
-            abort(403, 'Unauthorized. Only KTMB officers can access this page.');
-        }
+       if (!in_array(strtolower(trim($user->Role)), ['admin', 'staff'])) {
+    abort(403, 'Unauthorized. Only KTMB officers can access this page.');
+}
 
         return $next($request);
     }
