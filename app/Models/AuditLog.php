@@ -26,6 +26,28 @@ class AuditLog extends Model
         return $this->belongsTo(User::class, 'User_ID', 'User_ID');
     }
 
+    public function getModuleAttribute($value): ?string
+    {
+        if ($value) {
+            return $value;
+        }
+
+        return str_starts_with((string) $this->Affected_Record, '[Invoice]') ? 'Invoice' : $value;
+    }
+
+    public function getDescriptionAttribute($value): ?string
+    {
+        if ($value) {
+            return $value;
+        }
+
+        $affectedRecord = (string) $this->Affected_Record;
+
+        return str_starts_with($affectedRecord, '[Invoice]')
+            ? trim(substr($affectedRecord, strlen('[Invoice]')))
+            : $value;
+    }
+
     public static function log($userId, $module, $action, $description, $affectedRecord = null, $status = 'Success')
     {
         $user = User::find($userId);

@@ -92,7 +92,8 @@
 
     <nav class="taskbar">
         <ul class="taskbar-nav">
-            @if(Auth::user()->Role === 'admin')
+            @php($isAdmin = strtolower(trim(Auth::user()->Role ?? '')) === 'admin')
+            @if($isAdmin)
             <li class="taskbar-item">
                 <a href="{{ route('officer.admin.dashboard') }}" class="taskbar-link {{ request()->routeIs('officer.admin.*') ? 'active' : '' }}">
                     <span class="icon">📊</span> Dashboard
@@ -100,7 +101,7 @@
             </li>
             @endif
            
-            @if(Auth::user()->Role === 'admin')
+            @if($isAdmin)
             <li class="taskbar-item">
                 <a href="{{ route('officer.audit.index') }}" class="taskbar-link {{ request()->routeIs('officer.audit.*') ? 'active' : '' }}">
                     <span class="icon">🔍</span> Audit Trail

@@ -84,6 +84,10 @@
 
             <h2>Admin Dashboard</h2>
 
+            <div class="mb-20">
+                <a href="{{ route('officer.audit.index') }}" class="btn btn-primary">View full audit trail, filters &amp; CSV export</a>
+            </div>
+
             <!-- Statistics -->
             <div class="stats-grid">
                 <div class="stat-card">

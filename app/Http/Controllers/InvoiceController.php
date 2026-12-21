@@ -20,6 +20,7 @@ class InvoiceController extends Controller
     public function index()
 {
     $user = auth()->user();
+    $this->auditLog('VIEW', 'Viewed invoice claims list');
     $supplier = Supplier::where('User_ID', $user->User_ID)->first();
     
     if (!$supplier) {
@@ -80,7 +81,7 @@ class InvoiceController extends Controller
             ->where('invoice.DO_ID', $doId)
             ->get();
 
-        $this->auditLog('VIEW', 'InvoiceItemDetails', "Viewed item details for DO_ID: {$doId} (DO: {$do->DO_Number})");
+        $this->auditLog('VIEW', "Viewed invoice item details for DO: {$do->DO_Number}", $do->DO_Number);
 
         return response()->json(['items' => $items]);
     }
@@ -133,13 +134,13 @@ class InvoiceController extends Controller
         $total      = ($subtotal + $tax + $penalty) - $creditNote;
 
         if ($creditNote > 0 && $discountReason) {
-            $this->auditLog('DISCOUNT', 'Invoice', "Discount of RM {$creditNote} applied for Invoice: {$request->invoice_num} — Reason: {$discountReason}");
+            $this->auditLog('DISCOUNT', "Discount of RM {$creditNote} applied for Invoice: {$request->invoice_num} — Reason: {$discountReason}", $request->invoice_num);
         }
 
         $proofLink = null;
         if ($request->hasFile('proof_file')) {
             $proofLink = $request->file('proof_file')->store('proofs', 'public');
-            $this->auditLog('UPLOAD', 'ProofOfDelivery', "Uploaded proof file for Invoice: {$request->invoice_num}");
+            $this->auditLog('UPLOAD', "Uploaded proof file for Invoice: {$request->invoice_num}", $request->invoice_num);
         }
 
         $invoice = Invoice::create([
@@ -172,7 +173,7 @@ class InvoiceController extends Controller
                 ->update(['Proof_Link' => $proofLink]);
         }
 
-        $this->auditLog('SUBMIT', 'Invoice', "Invoice submitted — Ref: {$invoice->Invoice_Num}, DO_ID: {$invoice->DO_ID}, Total: RM {$total}");
+        $this->auditLog('SUBMIT', "Invoice submitted — Ref: {$invoice->Invoice_Num}, DO_ID: {$invoice->DO_ID}, Total: RM {$total}", $invoice->Invoice_Num);
 
         return response()->json([
             'success'    => true,
@@ -188,6 +189,8 @@ class InvoiceController extends Controller
             ->leftJoin('staff',     'delivery_order.Staff_ID', '=', 'staff.Staff_ID')
             ->where('delivery_order.DO_ID', $doId)
             ->firstOrFail();
+
+        $this->auditLog('NAVIGATE', "Opened invoice form for DO: {$do->DO_Number}", $do->DO_Number);
 
         $items = ItemDetail::join('invoice', 'item_details.Invoice_ID', '=', 'invoice.Invoice_ID')
             ->where('invoice.DO_ID', $doId)
@@ -214,7 +217,7 @@ class InvoiceController extends Controller
         $extension = strtolower($file->getClientOriginalExtension());
 
         try {
-            $this->auditLog('AI_PARSER', 'Invoice', "Initiated data parsing for file: {$file->getClientOriginalName()}");
+            $this->auditLog('AI_PARSER', "Initiated data parsing for file: {$file->getClientOriginalName()}");
 
             if ($extension === 'pdf') {
                 $result = $this->parseKtmbInvoicePdf($file->getRealPath());
@@ -225,7 +228,7 @@ class InvoiceController extends Controller
             }
 
             if (!$result['success']) {
-                $this->auditLog('AI_PARSER', 'Invoice', "Parsing failed for file: {$file->getClientOriginalName()} — {$result['message']}");
+                $this->auditLog('AI_PARSER', "Parsing failed for file: {$file->getClientOriginalName()} — {$result['message']}");
 
                 return response()->json([
                     'success' => false,
@@ -233,7 +236,7 @@ class InvoiceController extends Controller
                 ], 422);
             }
 
-            $this->auditLog('AI_PARSER', 'Invoice', "Parsed Invoice No: {$result['invoice_num']} with " . count($result['items']) . " item(s) from file: {$file->getClientOriginalName()}");
+            $this->auditLog('AI_PARSER', "Parsed Invoice No: {$result['invoice_num']} with " . count($result['items']) . " item(s) from file: {$file->getClientOriginalName()}", $result['invoice_num'] ?: null);
 
             return response()->json([
                 'success'     => true,
@@ -478,24 +481,35 @@ class InvoiceController extends Controller
     // 5. Client-side audit log endpoint
     public function clientAuditLog(Request $request)
     {
+        $validated = $request->validate([
+            'action' => ['required', 'in:AI_EXTRACTION,INPUT,NAVIGATE,SUBMIT,VIEW_DOCUMENT'],
+            'description' => ['required', 'string', 'max:1000'],
+        ]);
+
         $this->auditLog(
-            $request->input('action', 'CLIENT_EVENT'),
-            $request->input('module', 'Invoice'),
-            $request->input('description', 'Client-side event')
+            $validated['action'],
+            $validated['description']
         );
         return response()->json(['logged' => true]);
     }
 
     // Private: write to audit_log table
-    private function auditLog(string $action, string $module, string $description): void
+    private function auditLog(string $action, string $description, ?string $affectedRecord = null): void
     {
         try {
-            AuditLog::create([
-                'User_ID'         => Auth::user() ?? User_ID,
-                'Action'          => strtoupper($action),
-                'Affected_Record' => "[{$module}] {$description}",
-                'Timestamp'       => Carbon::now('Asia/Kuala_Lumpur'),
-            ]);
+            $user = Auth::user();
+            if (!$user) {
+                Log::warning('Invoice audit log skipped because no authenticated user was present.');
+                return;
+            }
+
+            AuditLog::log(
+                $user->User_ID,
+                'Invoice',
+                strtoupper($action),
+                $description,
+                $affectedRecord
+            );
         } catch (\Exception $e) {
             Log::warning('Audit log write failed: ' . $e->getMessage());
         }

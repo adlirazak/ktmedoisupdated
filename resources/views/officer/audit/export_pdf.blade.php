@@ -38,6 +38,7 @@
         <thead>
             <tr>
                 <th>Timestamp</th>
+                <th>User ID</th>
                 <th>Username</th>
                 <th>Module</th>
                 <th>Action</th>
@@ -50,7 +51,8 @@
             @forelse($logs as $log)
             <tr>
                 <td>{{ \Carbon\Carbon::parse($log->Timestamp)->format('d-m-Y H:i:s') }}</td>
-                <td>{{ $log->Username ?? 'N/A' }}</td>
+                <td>{{ $log->User_ID ?? 'N/A' }}</td>
+                <td>{{ $log->Username ?? $log->user?->Username ?? 'N/A' }}</td>
                 <td>{{ $log->Module ?? 'N/A' }}</td>
                 <td>{{ $log->Action }}</td>
                 <td>{{ $log->Description ?? 'N/A' }}</td>
@@ -69,7 +71,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="7" style="text-align: center; padding: 20px;">No audit records found.</td>
+                <td colspan="8" style="text-align: center; padding: 20px;">No audit records found.</td>
             </tr>
             @endforelse
         </tbody>

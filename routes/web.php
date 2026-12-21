@@ -72,12 +72,14 @@ Route::middleware('auth')->group(function () {
 });
 
 // Invoice Routes
-Route::post('/invoice/extract-data', [InvoiceController::class, 'extractData']);
-Route::get('/invoice', [InvoiceController::class, 'index'])->name('invoice.index');
-Route::get('/invoice/create/{doId}', [InvoiceController::class, 'create'])->name('invoice.create');
-Route::post('/invoice/store', [InvoiceController::class, 'store']);
-Route::post('/audit/log', [InvoiceController::class, 'clientAuditLog']);
-Route::get('/invoice/do-items/{doId}', [InvoiceController::class, 'getDoItems']);
+Route::middleware('auth')->group(function () {
+    Route::post('/invoice/extract-data', [InvoiceController::class, 'extractData']);
+    Route::get('/invoice', [InvoiceController::class, 'index'])->name('invoice.index');
+    Route::get('/invoice/create/{doId}', [InvoiceController::class, 'create'])->name('invoice.create');
+    Route::post('/invoice/store', [InvoiceController::class, 'store']);
+    Route::post('/audit/log', [InvoiceController::class, 'clientAuditLog']);
+    Route::get('/invoice/do-items/{doId}', [InvoiceController::class, 'getDoItems']);
+});
 
 // Delivery Order Routes
 Route::get('/delivery/create', [DeliveryOrderController::class, 'create'])->name('delivery.create');
