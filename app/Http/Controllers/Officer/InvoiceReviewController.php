@@ -19,7 +19,7 @@ class InvoiceReviewController extends Controller
 {
     $user = Auth::user();
 
-    if ($user->Role !== 'finance' && $user->Role !== 'admin') {
+    if (!$user->isFinanceOfficer() && strtolower(trim($user->Role ?? '')) !== 'admin') {
         abort(403, 'Only finance can access this page.');
     }
 
@@ -118,7 +118,7 @@ class InvoiceReviewController extends Controller
 {
     $user = Auth::user();
 
-    if ($user->Role !== 'finance' && $user->Role !== 'admin') {
+    if (!$user->isFinanceOfficer() && strtolower(trim($user->Role ?? '')) !== 'admin') {
         abort(403, 'Only finance can review invoices.');
     }
 
@@ -193,7 +193,11 @@ AuditLog::log(
 );
 
             // Notify finance team
-            $financeUsers = User::where('Role', 'finance')->get();
+            $financeUsers = User::whereRaw('LOWER(Role) = ?', ['staff'])
+                ->whereHas('staff', function ($query) {
+                    $query->whereRaw('LOWER(Department) = ?', ['finance']);
+                })
+                ->get();
             foreach ($financeUsers as $finance) {
                 Notification::create([
                     'User_ID' => $finance->User_ID,
