@@ -48,11 +48,11 @@ Route::get('/dashboard', function () {
     if ($role === 'admin') {
         return redirect()->route('officer.admin.dashboard');
 
+    } elseif ($role === 'staff' && strtolower(trim($user->staff->Department ?? '')) === 'finance') {
+        return redirect()->route('officer.finance.pending-invoices');
+
     } elseif ($role === 'staff') {
         return redirect()->route('officer.staff.my-reviews');
-
-    } elseif ($role === 'finance') {
-        return redirect()->route('officer.finance.pending-invoices');
 
     } elseif ($role === 'vendor') {
         return redirect()->route('vendor.dashboard');
