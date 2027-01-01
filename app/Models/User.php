@@ -74,6 +74,13 @@ class User extends Authenticatable
         return $this->hasOne(Staff::class, 'User_ID', 'User_ID');
     }
 
+    // Check whether this staff account belongs to the Finance department
+    public function isFinanceOfficer()
+    {
+        return strtolower(trim($this->Role ?? '')) === 'staff'
+            && strtolower(trim($this->staff->Department ?? '')) === 'finance';
+    }
+
     // ========== ADD THIS RELATIONSHIP ==========
     public function supplier()
     {
