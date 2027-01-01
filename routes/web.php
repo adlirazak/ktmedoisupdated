@@ -51,6 +51,9 @@ Route::get('/dashboard', function () {
     } elseif ($role === 'staff') {
         return redirect()->route('officer.staff.my-reviews');
 
+    } elseif ($role === 'finance') {
+        return redirect()->route('officer.finance.pending-invoices');
+
     } elseif ($role === 'vendor') {
         return redirect()->route('vendor.dashboard');
 
@@ -130,9 +133,9 @@ Route::middleware(['auth', 'officer'])->prefix('officer')->name('officer.')->gro
 
     // ==================== AUDIT ROUTES ====================
     Route::prefix('audit')->name('audit.')->group(function () {
-    Route::get('/', [AuditController::class, 'index'])->name('index');
-    Route::get('/export-csv', [AuditController::class, 'exportCsv'])->name('export-csv');
-    Route::get('/export-pdf', [AuditController::class, 'exportPdf'])->name('export-pdf');
-});
+        Route::get('/', [AuditController::class, 'index'])->name('index');
+        Route::get('/export-csv', [AuditController::class, 'exportCsv'])->name('export-csv');
+        Route::get('/export-pdf', [AuditController::class, 'exportPdf'])->name('export-pdf');
+    });
 
 });
