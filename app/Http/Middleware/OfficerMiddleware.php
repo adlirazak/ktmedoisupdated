@@ -15,8 +15,8 @@ class OfficerMiddleware
 
         $user = Auth::user();
 
-        // Allow admin, staff, and finance officers
-        if (!in_array(strtolower(trim($user->Role)), ['admin', 'staff', 'finance'])) {
+        // Allow admin and staff accounts; Finance access is checked by department in the controller
+        if (!in_array(strtolower(trim($user->Role)), ['admin', 'staff'])) {
             abort(403, 'Unauthorized. Only KTMB officers can access this page.');
         }
 
