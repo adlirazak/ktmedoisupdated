@@ -14,8 +14,38 @@
         .logo-img { width: 80px; height: 50px; background: white; border-radius: 5px; border: 2px solid var(--accent-yellow); padding: 2px; }
         .system-title { font-size: 1.5rem; font-weight: bold; }
         .system-title span { color: var(--accent-yellow); }
-        main { padding: 40px; max-width: 1200px; margin: 0 auto; }
-        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-top: 5px solid var(--accent-yellow); }
+        main { padding: 40px; max-width: 1440px; margin: 0 auto; }
+        .review-layout { display: flex; gap: 24px; align-items: flex-start; }
+        .container { flex: 3; min-width: 0; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-top: 5px solid var(--accent-yellow); }
+        .audit-sidebar { flex: 1; min-width: 300px; background: white; padding: 24px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-top: 5px solid var(--accent-yellow); position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; }
+        .audit-item { background: #f9f9f9; border-left: 4px solid var(--primary-blue); border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+        .audit-item:last-child { margin-bottom: 0; }
+        .audit-item-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .audit-action { font-size: 0.72rem; font-weight: bold; padding: 3px 9px; border-radius: 12px; background: var(--primary-blue); color: white; letter-spacing: 0.3px; }
+        .audit-action-submit { background: #2196F3; }
+        .audit-action-forward { background: #9C27B0; }
+        .audit-action-process { background: #FF5722; }
+        .audit-action-paid { background: var(--success-green); }
+        .audit-action-reject { background: var(--error-red); }
+        .audit-item-submit { border-left-color: #2196F3; }
+        .audit-item-forward { border-left-color: #9C27B0; }
+        .audit-item-process { border-left-color: #FF5722; }
+        .audit-item-paid { border-left-color: var(--success-green); }
+        .audit-item-reject { border-left-color: var(--error-red); }
+        .audit-time { font-size: 0.75rem; color: #666; }
+        .audit-title { font-size: 0.88rem; font-weight: 600; color: var(--text-dark); margin-bottom: 6px; line-height: 1.35; }
+        .audit-details { background: #ffffff; border: 1px solid #e6e9ed; border-radius: 4px; padding: 6px 8px; margin-bottom: 8px; font-size: 0.8rem; }
+        .audit-detail-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+        .audit-detail-label { color: #666; font-weight: 600; }
+        .audit-detail-value { color: var(--text-dark); font-weight: 500; text-align: right; word-break: break-word; }
+        .audit-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: #666; border-top: 1px solid #eaeaea; padding-top: 6px; }
+        .audit-status-ok { color: var(--success-green); font-weight: 600; }
+        .audit-status-warn { color: var(--error-red); font-weight: 600; }
+        .audit-empty { text-align: center; padding: 24px 12px; color: #777; font-size: 0.9rem; background: #f9f9f9; border-radius: 6px; }
+        @media (max-width: 1024px) {
+            .review-layout { flex-direction: column; }
+            .container, .audit-sidebar { width: 100%; position: static; max-height: none; }
+        }
         .alert { padding: 15px; border-radius: 5px; margin-bottom: 20px; }
         .alert-success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
         .alert-error { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }
@@ -65,6 +95,7 @@
     </header>
 
     <main>
+        <div class="review-layout">
         <div class="container">
             @if(session('error'))
                 <div class="alert alert-error">{{ session('error') }}</div>
@@ -204,6 +235,58 @@
                 <a href="{{ route('officer.finance.pending-invoices') }}" class="btn btn-secondary">← Back to Invoices</a>
             </div>
         </div>
+
+        <!-- Invoice Audit History (25% Right Sidebar) -->
+        <aside class="audit-sidebar">
+            <h2 style="font-size: 1.15rem; margin-bottom: 16px;">🕒 Invoice Audit History</h2>
+            @forelse($auditTrail as $log)
+                @php
+                    $actionKey = strtolower($log->Action ?? 'action');
+                    $rawDesc = $log->Description ?? 'No description provided.';
+                    $title = $rawDesc;
+                    $detailPairs = [];
+
+                    if (str_contains($rawDesc, '—')) {
+                        [$titlePart, $restPart] = array_pad(explode('—', $rawDesc, 2), 2, '');
+                        $title = trim($titlePart);
+                        foreach (explode(',', $restPart) as $segment) {
+                            if (str_contains($segment, ':')) {
+                                [$k, $v] = explode(':', $segment, 2);
+                                $detailPairs[] = [str_replace('_', ' ', trim($k)), trim($v)];
+                            }
+                        }
+                    } elseif (preg_match('/^(.*?)\.\s*(Reference|Reason|Amount):\s*(.+)$/i', $rawDesc, $m)) {
+                        $title = trim($m[1]);
+                        $detailPairs[] = [trim($m[2]), trim($m[3])];
+                    }
+                @endphp
+                <div class="audit-item audit-item-{{ $actionKey }}">
+                    <div class="audit-item-header">
+                        <span class="audit-action audit-action-{{ $actionKey }}">{{ strtoupper($log->Action ?? 'ACTION') }}</span>
+                        <span class="audit-time">{{ $log->Timestamp ? \Carbon\Carbon::parse($log->Timestamp)->format('d M Y, h:i A') : '-' }}</span>
+                    </div>
+                    <div class="audit-title">{{ $title }}</div>
+                    @if(count($detailPairs) > 0)
+                        <div class="audit-details">
+                            @foreach($detailPairs as [$label, $value])
+                                <div class="audit-detail-row">
+                                    <span class="audit-detail-label">{{ $label }}:</span>
+                                    <span class="audit-detail-value">{{ $value }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                    <div class="audit-meta">
+                        <span>👤 {{ optional($log->user)->Username ?? ('User #' . ($log->User_ID ?? '-')) }}</span>
+                        <span class="{{ strtolower($log->Status ?? '') === 'warning' ? 'audit-status-warn' : 'audit-status-ok' }}">{{ $log->Status ?? 'Info' }}</span>
+                    </div>
+                </div>
+            @empty
+                <div class="audit-empty">
+                    No audit history recorded for this invoice yet.
+                </div>
+            @endforelse
+        </aside>
+        </div>
     </main>
-</body>
 </html>

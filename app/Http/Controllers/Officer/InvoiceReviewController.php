@@ -28,70 +28,28 @@ class InvoiceReviewController extends Controller
     // Pending Invoices with search
     $pendingInvoices = Invoice::with(['deliveryOrder.supplier', 'items'])
         ->where('Status', 'submitted')
-        ->when($search, function ($query) use ($search) {
-            return $query->where(function ($q) use ($search) {
-                $q->where('Invoice_Num', 'LIKE', "%{$search}%")
-                  ->orWhereHas('deliveryOrder', function ($dq) use ($search) {
-                      $dq->where('DO_Number', 'LIKE', "%{$search}%")
-                         ->orWhere('PO_Number', 'LIKE', "%{$search}%");
-                  })
-                  ->orWhereHas('deliveryOrder.supplier', function ($sq) use ($search) {
-                      $sq->where('Supplier_Name', 'LIKE', "%{$search}%")
-                         ->orWhere('Vendor_Number', 'LIKE', "%{$search}%");
-                  });
-            });
-        })
+        ->tap(fn ($query) => $this->applyInvoiceSearch($query, $search, true))
         ->orderBy('Created_At', 'asc')
         ->get();
 
     // Finance Review Invoices with search
     $financeReviewInvoices = Invoice::with(['deliveryOrder.supplier'])
         ->where('Status', 'finance_review')
-        ->when($search, function ($query) use ($search) {
-            return $query->where(function ($q) use ($search) {
-                $q->where('Invoice_Num', 'LIKE', "%{$search}%")
-                  ->orWhereHas('deliveryOrder', function ($dq) use ($search) {
-                      $dq->where('DO_Number', 'LIKE', "%{$search}%");
-                  })
-                  ->orWhereHas('deliveryOrder.supplier', function ($sq) use ($search) {
-                      $sq->where('Supplier_Name', 'LIKE', "%{$search}%");
-                  });
-            });
-        })
+        ->tap(fn ($query) => $this->applyInvoiceSearch($query, $search))
         ->orderBy('Created_At', 'asc')
         ->get();
 
     // Payment Processing Invoices with search
     $paymentProcessingInvoices = Invoice::with(['deliveryOrder.supplier'])
         ->where('Status', 'payment_processing')
-        ->when($search, function ($query) use ($search) {
-            return $query->where(function ($q) use ($search) {
-                $q->where('Invoice_Num', 'LIKE', "%{$search}%")
-                  ->orWhereHas('deliveryOrder', function ($dq) use ($search) {
-                      $dq->where('DO_Number', 'LIKE', "%{$search}%");
-                  })
-                  ->orWhereHas('deliveryOrder.supplier', function ($sq) use ($search) {
-                      $sq->where('Supplier_Name', 'LIKE', "%{$search}%");
-                  });
-            });
-        })
+        ->tap(fn ($query) => $this->applyInvoiceSearch($query, $search))
         ->orderBy('Created_At', 'asc')
         ->get();
 
     // Paid Invoices
     $paidInvoices = Invoice::with(['deliveryOrder.supplier'])
         ->where('Status', 'paid')
-        ->when($search, function ($query) use ($search) {
-            return $query->where(function ($q) use ($search) {
-                $q->where('Invoice_Num', 'LIKE', "%{$search}%")
-                  ->orWhereHas('deliveryOrder', function ($dq) use ($search) {
-                      $dq->where('DO_Number', 'LIKE', "%{$search}%");
-                  })
-                  ->orWhereHas('deliveryOrder.supplier', function ($sq) use ($search) {
-                      $sq->where('Supplier_Name', 'LIKE', "%{$search}%");
-                  });
-            });
-        })
+        ->tap(fn ($query) => $this->applyInvoiceSearch($query, $search))
         ->orderBy('Created_At', 'desc')
         ->limit(10)
         ->get();
@@ -167,30 +125,6 @@ class InvoiceReviewController extends Controller
     $invoice->Invoice_Num
 );
 
-AuditLog::log(
-    Auth::user()->User_ID,
-    'Invoice',
-    'PROCESS',
-    "Processing payment for Invoice {$invoice->Invoice_Num}. Reference: {$request->payment_reference}",
-    $invoice->Invoice_Num
-);
-
-AuditLog::log(
-    Auth::user()->User_ID,
-    'Invoice',
-    'PAID',
-    "Invoice {$invoice->Invoice_Num} marked as PAID. Amount: RM " . number_format($invoice->Total, 2),
-    $invoice->Invoice_Num
-);
-
-AuditLog::log(
-    Auth::user()->User_ID,
-    'Invoice',
-    'REJECT',
-    "Rejected Invoice {$invoice->Invoice_Num}. Reason: {$request->rejection_reason}",
-    $invoice->Invoice_Num,
-    'Warning'
-);
 
             // Notify finance team
             $financeUsers = User::whereRaw('LOWER(Role) = ?', ['staff'])
@@ -366,4 +300,26 @@ AuditLog::log(
             return back()->with('error', 'Failed to reject invoice: ' . $e->getMessage());
         }
     }
+     //Apply common invoice search filters across status queries. 
+    private function applyInvoiceSearch($query, $search, bool $includeSubmittedFields = false): void
+    {
+        $query->when($search, function ($q) use ($search, $includeSubmittedFields) {
+            $q->where(function ($subQuery) use ($search, $includeSubmittedFields) {
+                $subQuery->where('Invoice_Num', 'LIKE', "%{$search}%")
+                    ->orWhereHas('deliveryOrder', function ($dq) use ($search, $includeSubmittedFields) {
+                        $dq->where('DO_Number', 'LIKE', "%{$search}%");
+                        if ($includeSubmittedFields) {
+                            $dq->orWhere('PO_Number', 'LIKE', "%{$search}%");
+                        }
+                    })
+                    ->orWhereHas('deliveryOrder.supplier', function ($sq) use ($search, $includeSubmittedFields) {
+                        $sq->where('Supplier_Name', 'LIKE', "%{$search}%");
+                        if ($includeSubmittedFields) {
+                            $sq->orWhere('Vendor_Number', 'LIKE', "%{$search}%");
+                        }
+                    });
+            });
+        });
+    }
 }
+
